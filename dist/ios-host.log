@@ -1,0 +1,4 @@
+clang: warning: using sysroot for 'MacOSX' but targeting 'iPhone' [-Wincompatible-sysroot]
+build/CpfHost.app: replacing existing signature
+APP /Users/runner/work/cpf-moobit-ios-probe-ci/cpf-moobit-ios-probe-ci/examples/ios/build/CpfHost.app 4
+172 KB
