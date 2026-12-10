@@ -51,7 +51,7 @@ jobs:
           echo "ios-host rc=$RC"
           exit $RC
 
-      - name: Boot iPhone 16 Pro simulator and install
+      - name: Boot iPhone simulator and install
         run: |
           set -euxo pipefail
           DEV="$(xcrun simctl list devices available | grep -m1 'iPhone 16 Pro' | sed -E 's/.*\(([0-9A-Fa-f-]{36})\).*/\1/')"
@@ -60,6 +60,7 @@ jobs:
           fi
           echo "DEV=[$DEV]"
           test -n "$DEV"
+          xcrun simctl list devices available | grep "$DEV" || true
           echo "DEV=$DEV" >> "$GITHUB_ENV"
           xcrun simctl boot "$DEV" || true
           xcrun simctl bootstatus "$DEV" -b
@@ -82,7 +83,7 @@ jobs:
           xcrun simctl terminate "$DEV" com.cpf.moonbit.ioshost || true
           SIMCTL_CHILD_CPF_AUTOTEST=all xcrun simctl launch --console "$DEV" com.cpf.moonbit.ioshost > dist/ios-autotest.log 2>&1 &
           LAUNCH=$!
-          sleep 10
+          sleep 25
           xcrun simctl io "$DEV" screenshot dist/ios-platform-openurl.png
           kill "$LAUNCH" 2>/dev/null || true
           xcrun simctl spawn "$DEV" log show --last 2m --predicate 'process == "CpfHost"' > dist/ios-device.log 2>&1 || true
