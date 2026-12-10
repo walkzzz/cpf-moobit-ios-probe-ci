@@ -29,20 +29,27 @@ jobs:
 
       - name: Build Platform/ios static library
         run: |
-          set -euxo pipefail
+          set +e
           cd platform
-          bash ios/build.sh 2>&1 | tee ../ios-lib.log
-          ls -l ios/dist/ios-sim-arm64/libcpf_ios.a
+          bash ios/build.sh > ../ios-lib.log 2>&1
+          RC=$?
+          cat ../ios-lib.log
+          echo "ios-lib rc=$RC"
+          exit $RC
 
       - name: Build iOS host app
         run: |
-          set -euxo pipefail
+          set +e
           mkdir -p dist
           cp examples/harmony/entry/src/main/resources/rawfile/platform-probe-native.html dist/platform-probe-native.html
           cd examples
           CPF_IOS_LIB="$GITHUB_WORKSPACE/platform/ios/dist/ios-sim-arm64/libcpf_ios.a" \
           CPF_IOS_HEADER="$GITHUB_WORKSPACE/platform/ios/ios_bridge.h" \
-          bash ios/build.sh "$GITHUB_WORKSPACE/dist/platform-probe-native.html" 2>&1 | tee ../ios-host.log
+          bash ios/build.sh "$GITHUB_WORKSPACE/dist/platform-probe-native.html" > ../ios-host.log 2>&1
+          RC=$?
+          cat ../ios-host.log
+          echo "ios-host rc=$RC"
+          exit $RC
 
       - name: Boot iPhone 16 Pro simulator and install
         run: |
@@ -93,18 +100,25 @@ jobs:
             dist/ios-*.log
             ios-lib.log
             ios-host.log
+            dist/ci-status.txt
           if-no-files-found: warn
 
-      - name: Commit failure log
-        if: failure()
+      - name: Record status and failure logs
+        if: always()
         run: |
+          mkdir -p dist
+          {
+            echo "run=$GITHUB_RUN_ID";
+            echo "workspace=$GITHUB_WORKSPACE";
+            ls -la;
+            ls -la platform 2>/dev/null || true;
+          } > dist/ci-status.txt
+          if [ -f ios-lib.log ]; then cp ios-lib.log dist/ios-lib.log; else echo 'missing ios-lib.log' >> dist/ci-status.txt; fi
+          if [ -f ios-host.log ]; then cp ios-host.log dist/ios-host.log; else echo 'missing ios-host.log' >> dist/ci-status.txt; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          mkdir -p dist
-          cp ios-lib.log dist/ios-lib.log 2>/dev/null || true
-          cp ios-host.log dist/ios-host.log 2>/dev/null || true
-          git add dist/ios-lib.log dist/ios-host.log 2>/dev/null || true
-          git diff --cached --quiet || git commit -m "ci: iOS native probe failure log [skip ci]"
+          git add dist/ci-status.txt dist/ios-lib.log dist/ios-host.log 2>/dev/null || true
+          git diff --cached --quiet || git commit -m "ci: iOS native probe status/log [skip ci]"
           git push || true
 
       - name: Commit screenshots back
