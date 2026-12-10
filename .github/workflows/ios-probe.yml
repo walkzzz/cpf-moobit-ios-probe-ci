@@ -89,14 +89,23 @@ jobs:
         with:
           name: ios-native-probe
           path: |
-            dist/ios-platform-probe.png
-            dist/ios-platform-openurl.png
-            dist/ios-console.log
-            dist/ios-autotest.log
-            dist/ios-device.log
+            dist/ios-*.png
+            dist/ios-*.log
             ios-lib.log
             ios-host.log
           if-no-files-found: warn
+
+      - name: Commit failure log
+        if: failure()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          mkdir -p dist
+          cp ios-lib.log dist/ios-lib.log 2>/dev/null || true
+          cp ios-host.log dist/ios-host.log 2>/dev/null || true
+          git add dist/ios-lib.log dist/ios-host.log 2>/dev/null || true
+          git diff --cached --quiet || git commit -m "ci: iOS native probe failure log [skip ci]"
+          git push || true
 
       - name: Commit screenshots back
         if: success()
