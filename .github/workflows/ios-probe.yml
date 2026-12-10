@@ -112,22 +112,6 @@ jobs:
           } > dist/ci-status.txt
           if [ -f ios-lib.log ]; then cp ios-lib.log dist/ios-lib.log; else echo 'missing ios-lib.log' >> dist/ci-status.txt; fi
           if [ -f ios-host.log ]; then cp ios-host.log dist/ios-host.log; else echo 'missing ios-host.log' >> dist/ci-status.txt; fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add dist/ci-status.txt dist/ios-lib.log dist/ios-host.log 2>/dev/null || true
-          git diff --cached --quiet || git commit -m "ci: iOS native probe status/log [skip ci]"
-          git pull --rebase origin main || true
-          git push || true
-
-      - name: Commit screenshots back
-        if: success()
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add dist/ios-platform-probe.png dist/ios-platform-openurl.png dist/ios-console.log dist/ios-device.log
-          git diff --cached --quiet || git commit -m "ci: iOS native probe evidence [skip ci]"
-          git pull --rebase origin main || true
-          git push
 
   macos-probe:
     runs-on: macos-15
@@ -163,14 +147,4 @@ jobs:
           name: macos-native-probe
           path: dist/macos-platform-probe.png
           if-no-files-found: warn
-
-      - name: Commit macOS screenshot back
-        if: success()
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add dist/macos-platform-probe.png
-          git diff --cached --quiet || git commit -m "ci: macOS canonical probe evidence [skip ci]"
-          git pull --rebase origin main || true
-          git push
 
