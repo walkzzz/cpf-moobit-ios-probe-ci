@@ -1,0 +1,11 @@
+2026-12-10 11:06:50.490 CpfHost[5156:20895] CPFIOS: NATIVE width=1170 height=2532 dprMilli=3000
+NATIVE width=1170 height=2532 dprMilli=3000
+PAGE loaded
+2026-12-10 11:06:52.761 CpfHost[5156:20895] CPFIOS: vibrate requested ms=40
+2026-12-10 11:06:52.761 CpfHost[5156:20895] CPFIOS: vibrate ms=40 accepted=1
+NATIVE vibrate ms=40 accepted=1
+2026-12-10 11:06:54.504 CpfHost[5156:20895] CPFIOS: open_url accepted=1 url=https://moonbitlang.cn
+2026-12-10 11:06:54.504 CpfHost[5156:20895] CPFIOS: open_url accepted=1
+NATIVE open_url accepted=1
+2026-12-10 11:06:54.870 CpfHost[5156:20895] CPFIOS: open_url completion=1
+com.cpf.moonbit.ioshost: 5156
