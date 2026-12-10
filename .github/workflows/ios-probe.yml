@@ -1,0 +1,108 @@
+name: ios-native-probe
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  probe:
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install MoonBit
+        run: |
+          curl -fsSL https://cli.moonbitlang.cn/install/unix.sh | bash
+          echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
+
+      - name: Clone Platform and Examples from GitCode
+        run: |
+          set -euxo pipefail
+          git clone --depth 1 https://gitcode.com/CPF-Moonbit/Platform.git platform
+          git clone --depth 1 https://gitcode.com/CPF-Moonbit/Examples.git examples
+          test -f examples/ios/main.swift
+
+      - name: Build Platform/ios static library
+        run: |
+          set -euxo pipefail
+          cd platform
+          bash ios/build.sh 2>&1 | tee ../ios-lib.log
+          ls -l ios/dist/ios-sim-arm64/libcpf_ios.a
+
+      - name: Build iOS host app
+        run: |
+          set -euxo pipefail
+          mkdir -p dist
+          cp examples/harmony/entry/src/main/resources/rawfile/platform-probe-native.html dist/platform-probe-native.html
+          cd examples
+          CPF_IOS_LIB="$GITHUB_WORKSPACE/platform/ios/dist/ios-sim-arm64/libcpf_ios.a" \
+          CPF_IOS_HEADER="$GITHUB_WORKSPACE/platform/ios/ios_bridge.h" \
+          bash ios/build.sh "$GITHUB_WORKSPACE/dist/platform-probe-native.html" 2>&1 | tee ../ios-host.log
+
+      - name: Boot iPhone 16 Pro simulator and install
+        run: |
+          set -euxo pipefail
+          DEV="$(xcrun simctl list devices available | grep -m1 'iPhone 16 Pro' | sed -E 's/.*\(([0-9A-Fa-f-]{36})\).*/\1/')"
+          if [ -z "$DEV" ]; then
+            DEV="$(xcrun simctl list devices available | grep -m1 iPhone | sed -E 's/.*\(([0-9A-Fa-f-]{36})\).*/\1/')"
+          fi
+          echo "DEV=[$DEV]"
+          test -n "$DEV"
+          echo "DEV=$DEV" >> "$GITHUB_ENV"
+          xcrun simctl boot "$DEV" || true
+          xcrun simctl bootstatus "$DEV" -b
+          xcrun simctl status_bar "$DEV" override --time "9:41" --batteryState charged --batteryLevel 100 --wifiBars 3 || true
+          xcrun simctl install "$DEV" examples/ios/build/CpfHost.app
+
+      - name: Launch and screenshot native probe
+        run: |
+          set -euxo pipefail
+          xcrun simctl launch --console "$DEV" com.cpf.moonbit.ioshost > dist/ios-console.log 2>&1 &
+          LAUNCH=$!
+          sleep 10
+          xcrun simctl io "$DEV" screenshot dist/ios-platform-probe.png
+          kill "$LAUNCH" 2>/dev/null || true
+          test "$(wc -c < dist/ios-platform-probe.png)" -gt 10000
+
+      - name: Auto tap vibrate and open-url
+        run: |
+          set -euxo pipefail
+          xcrun simctl terminate "$DEV" com.cpf.moonbit.ioshost || true
+          SIMCTL_CHILD_CPF_AUTOTEST=all xcrun simctl launch --console "$DEV" com.cpf.moonbit.ioshost > dist/ios-autotest.log 2>&1 &
+          LAUNCH=$!
+          sleep 10
+          xcrun simctl io "$DEV" screenshot dist/ios-platform-openurl.png
+          kill "$LAUNCH" 2>/dev/null || true
+          xcrun simctl spawn "$DEV" log show --last 2m --predicate 'process == "CpfHost"' > dist/ios-device.log 2>&1 || true
+          cat dist/ios-console.log
+          cat dist/ios-autotest.log
+          grep -E 'NATIVE|CPFIOS|PAGE loaded' dist/ios-device.log | tail -30 || true
+
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-native-probe
+          path: |
+            dist/ios-platform-probe.png
+            dist/ios-platform-openurl.png
+            dist/ios-console.log
+            dist/ios-autotest.log
+            dist/ios-device.log
+            ios-lib.log
+            ios-host.log
+          if-no-files-found: warn
+
+      - name: Commit screenshots back
+        if: success()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add dist/ios-platform-probe.png dist/ios-platform-openurl.png dist/ios-console.log dist/ios-autotest.log dist/ios-device.log
+          git diff --cached --quiet || git commit -m "ci: iOS native probe evidence [skip ci]"
+          git push
