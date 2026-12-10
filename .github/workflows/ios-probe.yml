@@ -72,8 +72,14 @@ jobs:
           set -euxo pipefail
           xcrun simctl launch --console "$DEV" com.cpf.moonbit.ioshost > dist/ios-console.log 2>&1 &
           LAUNCH=$!
-          sleep 10
-          xcrun simctl io "$DEV" screenshot dist/ios-platform-probe.png
+          sleep 18
+          for i in 1 2 3; do
+            xcrun simctl io "$DEV" screenshot dist/ios-platform-probe.png
+            SZ=$(wc -c < dist/ios-platform-probe.png)
+            echo "probe shot $i bytes=$SZ"
+            [ "$SZ" -gt 150000 ] && break
+            sleep 6
+          done
           kill "$LAUNCH" 2>/dev/null || true
           test "$(wc -c < dist/ios-platform-probe.png)" -gt 10000
 
