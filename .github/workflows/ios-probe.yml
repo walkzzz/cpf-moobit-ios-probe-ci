@@ -70,11 +70,17 @@ jobs:
       - name: Launch and screenshot native probe
         run: |
           set -euxo pipefail
-          xcrun simctl launch "$DEV" com.cpf.moonbit.ioshost
-          sleep 12
-          xcrun simctl io "$DEV" screenshot dist/ios-platform-probe.png
-          xcrun simctl spawn "$DEV" log show --last 1m --predicate 'process == "CpfHost"' > dist/ios-console.log 2>&1 || true
-          test "$(wc -c < dist/ios-platform-probe.png)" -gt 10000
+          for i in 1 2 3; do
+            xcrun simctl terminate "$DEV" com.cpf.moonbit.ioshost || true
+            xcrun simctl launch "$DEV" com.cpf.moonbit.ioshost
+            sleep 20
+            xcrun simctl io "$DEV" screenshot dist/ios-platform-probe.png
+            SZ=$(wc -c < dist/ios-platform-probe.png)
+            echo "probe shot $i bytes=$SZ"
+            [ "$SZ" -gt 150000 ] && break
+          done
+          xcrun simctl spawn "$DEV" log show --last 2m --predicate 'process == "CpfHost"' > dist/ios-console.log 2>&1 || true
+          test "$(wc -c < dist/ios-platform-probe.png)" -gt 150000
 
       - name: Auto tap vibrate and open-url
         run: |
